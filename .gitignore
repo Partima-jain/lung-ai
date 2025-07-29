@@ -1,0 +1,24 @@
+# Byte-compiled / environment
+__pycache__/
+*.py[cod]
+.venv/
+
+# Data & DICOMs
+/data/
+/mnt/code/LUNG_AI/data/
+
+# Model checkpoints & calibration pickles
+*.pth
+*.pkl
+
+# Logs, outputs, figures
+*.csv
+*.png
+training_log.csv
+
+# IDE/editor
+.vscode/
+.idea/
+
+# OS
+.DS_Store
