@@ -8,6 +8,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential && \
     rm -rf /var/lib/apt/lists/*
 
+# Copy requirements and install
+COPY requirements.txt .
+RUN pip install --upgrade pip && \
+    pip install -r requirements.txt && \
+    apt-get purge -y build-essential
+
 # Copy project files
 COPY . .
 
