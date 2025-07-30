@@ -23,6 +23,7 @@ ENV OPENAI_API_KEY="key"
 ENV SERVICE_API_KEY="key"
 
 ENV MODEL_PATH=/app/lungai_multiclass.pth
+ENV PYTHONPATH=/app
 
 # Expose port FastAPI will run on
 EXPOSE 8000
