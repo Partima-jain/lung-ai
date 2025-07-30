@@ -8,7 +8,6 @@ __pycache__/
 /mnt/code/LUNG_AI/data/
 
 # Model checkpoints & calibration pickles
-*.pth
 *.pkl
 
 # Logs, outputs, figures
