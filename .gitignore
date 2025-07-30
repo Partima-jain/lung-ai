@@ -22,3 +22,5 @@ training_log.csv
 
 # OS
 .DS_Store
+
+.env

@@ -5,27 +5,11 @@ WORKDIR /app
 
 # Install required system packages (if needed)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    git \
-    && rm -rf /var/lib/apt/lists/*
+    build-essential && \
+    rm -rf /var/lib/apt/lists/*
 
 # Copy project files
 COPY . .
-
-# Install dependencies
-RUN pip install --upgrade pip && \
-    pip install \
-    fastapi \
-    uvicorn \
-    openai \
-    faiss-cpu \
-    numpy \
-    Pillow \
-    torch \
-    torchvision \
-    imageio \
-    torchxrayvision \
-    python-multipart
 
 # Set environment variable for OpenAI API key
 # (override at runtime with `-e` if needed)
@@ -35,6 +19,5 @@ ENV SERVICE_API_KEY="key"
 # Expose port FastAPI will run on
 EXPOSE 8000
 
-# Start FastAPI server
-# Command to run your application
-CMD ["uvicorn", "app:app", "--reload", "--host", "0.0.0.0", "--port", "8000"]
+# Command to run the FastAPI server
+CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]

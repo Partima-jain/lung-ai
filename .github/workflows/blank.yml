@@ -1,0 +1,120 @@
+name: Docker Build, Push to ECR and Deploy
+
+on:
+  push:
+    branches: [ 29-07-2025 ]
+
+env:
+  AWS_REGION: us-east-1
+  ECR_REPOSITORY: lung-ai-ai
+  APP_PORT: 8000
+
+jobs:
+  build-push-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v2
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: Create .env file
+      run: |
+        echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY_NEW }}" >> .env
+        echo "SERVICE_API_KEY=${{ secrets.SERVICE_API_KEY_NEW }}" >> .env
+        echo "MODEL_PATH=${{ secrets.MODEL_PATH }}" >> .env
+        echo "CUDA_DEVICE=${{ secrets.CUDA_DEVICE }}" >> .env
+
+    - name: Login to Amazon ECR
+      run: |
+        aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin 438578632526.dkr.ecr.us-east-1.amazonaws.com
+
+    - name: Set image tag with date and time
+      id: set-tag
+      run: |
+        echo "IMAGE_TAG=lung-ai-ai-$(TZ=Asia/Kolkata date +'%Y-%m-%d-%H.%M.%S')" >> $GITHUB_ENV
+
+    - name: Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v1
+
+    - name: Build, tag, and push image to Amazon ECR
+      id: build-image
+      env:
+        ECR_REGISTRY: 438578632526.dkr.ecr.us-east-1.amazonaws.com
+      run: |
+        docker build -t $ECR_REPOSITORY:$IMAGE_TAG .
+        docker tag $ECR_REPOSITORY:$IMAGE_TAG $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+        docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+        echo "image_uri=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+    - name: Deploy via SSH with rollback logic
+      uses: appleboy/ssh-action@v0.1.10
+      with:
+        host: ${{ secrets.REMOTE_HOST_DEV }}
+        username: ${{ secrets.SERVER_USERNAME_DEV }}
+        password: ${{ secrets.SERVER_PASSWORD_DEV }}
+        script: |
+          set -e
+
+          export AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}"
+          export AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+          export AWS_REGION="us-east-1"
+          export OPENAI_API_KEY="${{ secrets.OPENAI_API_KEY }}"
+          export SERVICE_API_KEY="${{ secrets.SERVICE_API_KEY }}"
+
+          CONTAINER_NAME="lung-ai-ai"
+          AWS_REGION=us-east-1
+          IMAGE_URL="${{ steps.build-image.outputs.image_uri }}"
+          WAIT_TIME=90
+
+          aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin 438578632526.dkr.ecr.us-east-1.amazonaws.com
+          echo "Pulling new image..."
+          docker pull "$IMAGE_URL"
+
+          NEW_IMAGE_ID=$(docker images --no-trunc --quiet "$IMAGE_URL")
+          CURRENT_IMAGE_ID=""
+          if docker ps -a --format '{{.Names}}' | grep -w "$CONTAINER_NAME" > /dev/null; then
+            CURRENT_IMAGE_ID=$(docker inspect --format '{{.Image}}' "$CONTAINER_NAME" 2>/dev/null || echo "")
+          fi
+
+          echo "Stopping existing container if running..."
+          docker stop "$CONTAINER_NAME" || true
+          docker rm "$CONTAINER_NAME" || true
+
+          echo "Starting new container..."
+          docker run -e OPENAI_API_KEY="${{ secrets.OPENAI_API_KEY }}" -e SERVICE_API_KEY="${{ secrets.SERVICE_API_KEY }}" -d --name "$CONTAINER_NAME" -p 8001:8000 --restart unless-stopped "$IMAGE_URL"
+
+          echo "Waiting $WAIT_TIME seconds..."
+          sleep $WAIT_TIME
+
+          if docker ps -q -f name="^/${CONTAINER_NAME}$" | grep -q .; then
+            echo "Container started successfully."
+
+            if [ -n "$CURRENT_IMAGE_ID" ] && [ "$CURRENT_IMAGE_ID" != "$NEW_IMAGE_ID" ]; then
+              echo "Removing old image: $CURRENT_IMAGE_ID"
+              docker rmi "$CURRENT_IMAGE_ID" || echo "Failed to remove old image."
+            fi
+
+            echo "Deployment successful."
+            exit 0
+          else
+            echo "New container failed. Rolling back..."
+            docker rm -f "$CONTAINER_NAME" || true
+
+            if [ -n "$CURRENT_IMAGE_ID" ]; then
+              echo "Restarting previous container..."
+              docker run -e OPENAI_API_KEY="${{ secrets.OPENAI_API_KEY }}" -e SERVICE_API_KEY="${{ secrets.SERVICE_API_KEY }}" -d --name "$CONTAINER_NAME" -p 8001:8000 --restart unless-stopped "$CURRENT_IMAGE_ID"
+              echo "Rollback complete."
+              exit 1
+            else
+              echo "No previous image found. Rollback not possible."
+              exit 1
+            fi
+          fi
