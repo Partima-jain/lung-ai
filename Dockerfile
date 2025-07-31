@@ -31,4 +31,5 @@ ENV OPENAI_API_KEY="key"
 EXPOSE 8000
 
 # Command to run the FastAPI server
-CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]
+#CMD ["uvicorn", "src.app:app", "--host", "0.0.0.0", "--port", "8000", "--log-level", "info"]
+CMD sh -c "pwd && ls -la &&uvicorn src.app:app --host 0.0.0.0 --port 8000 --log-level info"
