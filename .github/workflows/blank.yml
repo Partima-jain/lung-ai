@@ -28,8 +28,14 @@ jobs:
       run: |
         echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY_NEW }}" >> .env
         echo "SERVICE_API_KEY=${{ secrets.SERVICE_API_KEY_NEW }}" >> .env
-        echo "MODEL_PATH=${{ secrets.MODEL_PATH }}" >> .env
-        echo "CUDA_DEVICE=${{ secrets.CUDA_DEVICE }}" >> .env
+
+    - name: Inject OPENAI_API_KEY into Dockerfile
+      run: |
+        sed -i "s|ENV OPENAI_API_KEY=\"key\"|ENV OPENAI_API_KEY=\"${{ secrets.OPENAI_API_KEY_NEW }}\"|" Dockerfile
+
+    - name: Inject SERVICE_API_KEY into Dockerfile
+      run: |
+        sed -i "s|ENV SERVICE_API_KEY=\"key\"|ENV SERVICE_API_KEY=\"${{ secrets.SERVICE_API_KEY_NEW }}\"|" Dockerfile
 
     - name: Login to Amazon ECR
       run: |
@@ -59,15 +65,13 @@ jobs:
       with:
         host: ${{ secrets.REMOTE_HOST_DEV }}
         username: ${{ secrets.SERVER_USERNAME_DEV }}
-        password: ${{ secrets.SERVER_PASSWORD_DEV }}
+        key: ${{ secrets.SSH_PRIVATE_KEY_DEV }}
         script: |
           set -e
 
           export AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}"
           export AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}"
           export AWS_REGION="us-east-1"
-          export OPENAI_API_KEY="${{ secrets.OPENAI_API_KEY }}"
-          export SERVICE_API_KEY="${{ secrets.SERVICE_API_KEY }}"
 
           CONTAINER_NAME="lung-ai-ai"
           AWS_REGION=us-east-1
