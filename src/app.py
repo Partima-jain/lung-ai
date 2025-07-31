@@ -71,17 +71,17 @@ CHECKPOINT = os.getenv("MODEL_PATH","lungai_multiclass.pth")
 CLASSES    = ["idiopathic_pulmonary_fibrosis","nonspecific_interstitial_pneumonia"]
 
 def load_model():
-#    model = ILDModel(num_classes=len(CLASSES)).to(DEVICE)
-#    state = torch.load(CHECKPOINT, map_location=DEVICE)
-#    model.load_state_dict(state)
-#    model.eval()
-#    le = LabelEncoder(); le.classes_ = np.array(CLASSES)
-#    return model, le
-    model = torch.load(CHECKPOINT, map_location=DEVICE)  # Full model
+    model = ILDModel(num_classes=len(CLASSES)).to(DEVICE)
+    state = torch.load(CHECKPOINT, map_location=DEVICE)
+    model.load_state_dict(state)
     model.eval()
+    le = LabelEncoder(); le.classes_ = np.array(CLASSES)
+    return model, le
+#    model = torch.load(CHECKPOINT, map_location=DEVICE)  # Full model
+#    model.eval()
 
-    le = LabelEncoder()
-    le.classes_ = np.array(CLASSES)
+#    le = LabelEncoder()
+#    le.classes_ = np.array(CLASSES)
 _model, _le = load_model()
 
 # ─── Preprocess & inference ───────────────────────────────────────────────────
